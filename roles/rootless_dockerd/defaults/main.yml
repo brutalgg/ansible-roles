@@ -21,6 +21,13 @@
 # need the account's own systemd user manager, which this system unit does without.
 # one container can use the whole host; cap a busy host with fewer concurrent ones.
 #
+# the daemon sees /etc and /run as they were when it started (rootlesskit copies
+# them up into its own namespace), so a host path created under either later, e.g.
+# another service's socket directory made on first provisioning, is missing from
+# every bind mount of it until the daemon restarts. put paths that containers
+# bind-mount elsewhere (e.g. under /var/lib), or create them before this daemon
+# starts. files inside a directory that existed at start do show up.
+#
 # not managed here: docker-ce itself, upgrades (they come with docker-ce from apt),
 # and teardown (stop and disable the unit, then delete the account, its home and
 # its subuid/subgid lines by hand).

@@ -285,7 +285,9 @@ the host and its other ids a subordinate range. Clients connect through
 daemon does not separate its containers from each other, so a client that must survive
 an escape runs as another account. Needs the `docker` role first (apt repo),
 `/dev/net/tun` and a uid map covering the range; it checks each and confirms the daemon
-came up rootless.
+came up rootless. The daemon sees `/etc` and `/run` as they were when it started, so a
+host path its containers bind-mount belongs elsewhere (e.g. `/var/lib`): one created
+under those later stays invisible to them until a restart.
 Key: `rootless_dockerd_user`, `rootless_dockerd_runtime_dir`, `rootless_dockerd_service`,
 `rootless_dockerd_subid_start`/`_count` (must not overlap another account's range).
 
