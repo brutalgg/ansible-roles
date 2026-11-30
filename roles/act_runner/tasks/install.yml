@@ -20,7 +20,31 @@
     name: "{{ act_runner_user }}"
     groups: docker
     append: true
-  when: act_runner_config_type == "container"
+  when: act_runner_docker_group | bool
+
+- name: read the group database
+  ansible.builtin.getent:
+    database: group
+  when: not act_runner_docker_group | bool
+
+# ansible.builtin.user cannot drop one group without restating the rest
+- name: ensure act runner user is not in the docker group
+  ansible.builtin.command:
+    cmd: gpasswd --delete {{ act_runner_user }} docker
+  changed_when: true
+  when:
+    - not act_runner_docker_group | bool
+    - "'docker' in ansible_facts.getent_group"
+    - act_runner_user in ansible_facts.getent_group['docker'][2].split(',')
+  notify: restart act runner
+
+- name: ensure act runner user is in its extra groups
+  ansible.builtin.user:
+    name: "{{ act_runner_user }}"
+    groups: "{{ act_runner_groups }}"
+    append: true
+  when: act_runner_groups | length > 0
+  notify: restart act runner
 
 - name: re-read the passwd database after ensuring the user
   ansible.builtin.getent:

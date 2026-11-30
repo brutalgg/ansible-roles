@@ -1,0 +1,55 @@
+---
+# docker-ce-rootless-extras comes from docker's apt repository, which the docker
+# role adds; under --check on a fresh host that repository is not really there yet
+- name: detect the docker apt repository
+  ansible.builtin.stat:
+    path: /usr/bin/dockerd
+  register: rootless_dockerd__dockerd
+
+- name: install the rootless docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce-rootless-extras
+      - uidmap
+      - "{{ rootless_dockerd_net }}"
+    state: present
+  when: not ansible_check_mode or rootless_dockerd__dockerd.stat.exists
+
+- name: ensure the rootless docker group exists
+  ansible.builtin.group:
+    name: "{{ rootless_dockerd_user }}"
+    system: true
+
+# system account: useradd allocates no subordinate range for it, so the lines
+# below are the only ones it has
+- name: ensure the rootless docker account exists
+  ansible.builtin.user:
+    name: "{{ rootless_dockerd_user }}"
+    group: "{{ rootless_dockerd_user }}"
+    system: true
+    create_home: true
+    home: "{{ rootless_dockerd_home }}"
+    shell: /usr/sbin/nologin
+
+- name: ensure the rootless docker home is private
+  ansible.builtin.file:
+    path: "{{ rootless_dockerd_home }}"
+    state: directory
+    owner: "{{ rootless_dockerd_user }}"
+    group: "{{ rootless_dockerd_user }}"
+    mode: "0700"
+  when: not ansible_check_mode
+
+- name: set the subordinate id ranges
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^{{ rootless_dockerd_user }}:"
+    line: "{{ rootless_dockerd_user }}:{{ rootless_dockerd_subid_start }}:{{ rootless_dockerd_subid_count }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  notify: restart rootless docker

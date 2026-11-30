@@ -66,6 +66,20 @@ act_runner_container_networks: []
 act_runner_config_type: container
 act_runner_container_enabled: "{{ act_runner_config_type == 'container' }}"
 
+# docker group membership for the runner user (native install mode). true adds it, so the
+# runner reaches the host daemon through its socket; false removes it if present, for a
+# runner that starts jobs on another daemon (act_runner_service_environment's DOCKER_HOST).
+act_runner_docker_group: "{{ act_runner_config_type == 'container' }}"
+# further supplementary groups for the runner user (native), appended, e.g. the group
+# that owns another daemon's socket
+act_runner_groups: []
+
+# native unit: extra environment (name: value), and the units it starts after and wants
+act_runner_service_environment: {}
+act_runner_service_after:
+  - docker.service
+act_runner_service_wants: []
+
 # Logging
 act_runner_log_level: info
 

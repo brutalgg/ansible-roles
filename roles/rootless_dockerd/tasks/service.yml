@@ -1,0 +1,45 @@
+---
+- name: install the rootless docker unit
+  ansible.builtin.template:
+    src: rootless-dockerd.service.j2
+    dest: "/etc/systemd/system/{{ rootless_dockerd_service }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart rootless docker
+
+- name: detect the rootless docker unit
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ rootless_dockerd_service }}.service"
+  register: rootless_dockerd__unit
+
+- name: enable and start the rootless docker daemon
+  ansible.builtin.systemd_service:
+    name: "{{ rootless_dockerd_service }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or rootless_dockerd__unit.stat.exists
+
+# pending restarts (a unit or subid change) must land before the check below
+- name: apply pending rootless docker restarts
+  ansible.builtin.meta: flush_handlers
+
+# a daemon that came up rootful, or not at all, fails the run here rather than in
+# the first container. on the systemd cgroup driver the daemon looks healthy but no
+# container can start (it has no user slice), so that fails here too
+- name: check the daemon is up and rootless
+  ansible.builtin.command:
+    cmd: >-
+      docker --host unix://{{ rootless_dockerd_runtime_dir }}/docker.sock
+      info --format '{{ '{{' }} json .SecurityOptions {{ '}}' }} {{ '{{' }} .CgroupDriver {{ '}}' }}'
+  register: rootless_dockerd__info
+  changed_when: false
+  retries: 15
+  delay: 2
+  until: rootless_dockerd__info.rc == 0
+  failed_when: >-
+    rootless_dockerd__info.rc != 0
+    or 'name=rootless' not in rootless_dockerd__info.stdout
+    or rootless_dockerd__info.stdout is search('systemd$')
+  when: not ansible_check_mode

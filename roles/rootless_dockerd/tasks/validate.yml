@@ -1,0 +1,74 @@
+---
+# read-only, so it also runs under --check
+- name: check for the tun device
+  ansible.builtin.stat:
+    path: /dev/net/tun
+  register: rootless_dockerd__tun
+
+- name: read the unprivileged user namespace limit
+  ansible.builtin.slurp:
+    src: /proc/sys/user/max_user_namespaces
+  register: rootless_dockerd__max_userns
+
+# the daemon maps container ids onto the subordinate range in the host's own user
+# namespace; a host that is itself a user-namespaced container (an unprivileged
+# lxc) only has the ids its map grants
+- name: read the host uid map
+  ansible.builtin.slurp:
+    src: /proc/self/uid_map
+  register: rootless_dockerd__uid_map
+
+- name: assert the host can run a rootless daemon
+  ansible.builtin.assert:
+    that:
+      - rootless_dockerd__tun.stat.exists and rootless_dockerd__tun.stat.ischr
+      - (rootless_dockerd__max_userns.content | b64decode | trim | int) > 0
+      - rootless_dockerd__reach | int >= rootless_dockerd__end | int
+    fail_msg: >-
+      this host cannot run a rootless docker daemon: it needs /dev/net/tun, user
+      namespaces (user.max_user_namespaces > 0), and a uid map covering ids
+      {{ rootless_dockerd_subid_start }} to {{ (rootless_dockerd__end | int) - 1 }}.
+      uid map is: {{ rootless_dockerd__uid_map.content | b64decode | trim }}.
+      on an unprivileged lxc, widen the container's id map and pass /dev/net/tun
+      through on the hypervisor.
+    quiet: true
+  vars:
+    rootless_dockerd__end: "{{ (rootless_dockerd_subid_start | int) + (rootless_dockerd_subid_count | int) }}"
+    rootless_dockerd__reach: >-
+      {%- set ns = namespace(pos=rootless_dockerd_subid_start | int) -%}
+      {%- for r in (rootless_dockerd__uid_map.content | b64decode).splitlines()
+                   | map('split') | map('map', 'int') | map('list') | sort(attribute='0') -%}
+      {%- if r[0] <= ns.pos < r[0] + r[2] -%}{%- set ns.pos = r[0] + r[2] -%}{%- endif -%}
+      {%- endfor -%}
+      {{ ns.pos }}
+
+- name: read the subordinate uid database
+  ansible.builtin.slurp:
+    src: /etc/subuid
+  register: rootless_dockerd__subuid
+  failed_when: false
+
+- name: assert the subordinate range is free
+  ansible.builtin.assert:
+    that:
+      - rootless_dockerd__overlaps | length == 0
+    fail_msg: >-
+      ids {{ rootless_dockerd_subid_start }}+{{ rootless_dockerd_subid_count }} overlap
+      another account's subordinate range in /etc/subuid:
+      {{ rootless_dockerd__overlaps | join(', ') }}. move rootless_dockerd_subid_start.
+    quiet: true
+  vars:
+    rootless_dockerd__start: "{{ rootless_dockerd_subid_start | int }}"
+    rootless_dockerd__stop: "{{ (rootless_dockerd_subid_start | int) + (rootless_dockerd_subid_count | int) }}"
+    rootless_dockerd__overlaps: >-
+      {%- set out = [] -%}
+      {%- for line in (rootless_dockerd__subuid.content | default('') | b64decode).splitlines()
+                      if line.split(':') | length == 3 -%}
+      {%- set f = line.split(':') -%}
+      {%- if f[0] != rootless_dockerd_user
+             and (f[1] | int) < (rootless_dockerd__stop | int)
+             and (f[1] | int) + (f[2] | int) > (rootless_dockerd__start | int) -%}
+      {%- set _ = out.append(line) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ out }}
