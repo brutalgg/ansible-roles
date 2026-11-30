@@ -1,0 +1,41 @@
+# {{ ansible_managed }}
+# a system unit rather than the setup tool's user unit, so no login session or
+# lingering user manager is needed and the socket can live outside /run/user.
+[Unit]
+Description=rootless docker daemon ({{ rootless_dockerd_user }})
+Documentation=https://docs.docker.com/engine/security/rootless/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ rootless_dockerd_user }}
+Group={{ rootless_dockerd_user }}
+Environment=HOME={{ rootless_dockerd_home }}
+Environment=XDG_RUNTIME_DIR={{ rootless_dockerd_runtime_dir }}
+Environment=PATH=/usr/bin:/usr/sbin:/bin:/sbin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET={{ rootless_dockerd_net }}
+# containers cannot reach this host's loopback services
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK=true
+RuntimeDirectory={{ rootless_dockerd_runtime_dir | basename }}
+RuntimeDirectoryMode=0750
+# the daemon's uid 0 is this account, so --group 0 gives the socket its group.
+# cgroupfs: the systemd driver puts containers in the account's user slice, which
+# only a user manager creates, so with this system unit no container could start
+ExecStart=/usr/bin/dockerd-rootless.sh --group 0 --exec-opt native.cgroupdriver=cgroupfs
+ExecReload=/bin/kill -s HUP $MAINPID
+TimeoutSec=0
+RestartSec=2
+Restart=always
+StartLimitBurst=3
+StartLimitIntervalSec=60s
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Delegate=yes
+Type=notify
+NotifyAccess=all
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

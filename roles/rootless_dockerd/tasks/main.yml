@@ -1,0 +1,9 @@
+---
+- name: validate the host can run a rootless docker daemon
+  ansible.builtin.import_tasks: validate.yml
+
+- name: install the rootless docker account and packages
+  ansible.builtin.import_tasks: install.yml
+
+- name: configure and start the rootless docker daemon
+  ansible.builtin.import_tasks: service.yml

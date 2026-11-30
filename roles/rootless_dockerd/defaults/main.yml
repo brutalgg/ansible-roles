@@ -1,0 +1,55 @@
+---
+# rootless Docker daemon for untrusted containers (e.g. CI jobs), run as a system
+# service under a dedicated account. a client reaches it through the socket in
+# rootless_dockerd_runtime_dir, as a member of rootless_dockerd_user's group; the
+# account owns nothing else on the host.
+#
+# what it gives a container: root inside it is rootless_dockerd_user on the host,
+# and every other id lands in the subordinate range below, so escaping a container
+# is an unprivileged account, not host root. it does not separate containers from
+# each other: that account owns the daemon, its image store and every container's
+# processes, so an escaped one can tamper with later ones on the same daemon. a
+# client that must survive an escape (e.g. a CI runner holding its registration)
+# runs as another account.
+#
+# requires the docker apt repository (the docker role provides it) for
+# docker-ce-rootless-extras, unprivileged user namespaces, and /dev/net/tun for
+# the userspace network stack. validate.yml checks each first, and refuses a
+# subordinate range that overlaps another account's.
+#
+# containers run without cgroups (no memory, cpu or pids limits): rootless cgroups
+# need the account's own systemd user manager, which this system unit does without.
+# one container can use the whole host; cap a busy host with fewer concurrent ones.
+#
+# not managed here: docker-ce itself, upgrades (they come with docker-ce from apt),
+# and teardown (stop and disable the unit, then delete the account, its home and
+# its subuid/subgid lines by hand).
+
+# the account the daemon and every container's processes run as. created as a
+# system user with no login; its primary group owns the socket, so membership in
+# that group is what lets a client start containers.
+rootless_dockerd_user: rootless-docker
+
+# the account's home: the daemon's data root (images, containers, volumes) lives
+# under ~/.local/share/docker. disposable: an empty home is a cold image cache.
+rootless_dockerd_home: /var/lib/rootless-docker
+
+# the systemd unit name (without .service), so a client can order itself after it
+rootless_dockerd_service: rootless-docker
+
+# the daemon's XDG_RUNTIME_DIR, managed by systemd (RuntimeDirectory=): the socket
+# appears here as docker.sock, and rootlesskit keeps its state in a 0700
+# subdirectory. 0750 and group-owned, so only the account's group can connect.
+# must be a direct child of /run (RuntimeDirectory= takes a name under it).
+rootless_dockerd_runtime_dir: /run/rootless-docker
+
+# subordinate uid/gid range for containers' non-root ids, written to the host's
+# /etc/subuid and /etc/subgid. it must not overlap any other range on the host
+# (another rootless daemon, a rootless buildkit's build steps): two principals
+# sharing ids could read and write each other's files.
+rootless_dockerd_subid_start: 200000
+rootless_dockerd_subid_count: 65536
+
+# rootlesskit network driver. slirp4netns needs only /dev/net/tun; container
+# traffic leaves as ordinary sockets of that process, from the host's own address.
+rootless_dockerd_net: slirp4netns

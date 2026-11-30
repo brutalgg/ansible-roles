@@ -277,6 +277,18 @@ Key: `openvpn_server_hostname` (address clients dial), `clients` /
 `openvpn_revoke_these_certs`. NAT masquerade is applied but not reboot-persisted —
 pair with `firewall`/netfilter-persistent if it must survive a reboot.
 
+### `rootless_dockerd` — rootless Docker daemon for untrusted containers
+A rootless Docker daemon as a system service under its own account, for containers
+that should not reach a root daemon (CI jobs): a container's root is that account on
+the host and its other ids a subordinate range. Clients connect through
+`<rootless_dockerd_runtime_dir>/docker.sock` as members of the account's group; the
+daemon does not separate its containers from each other, so a client that must survive
+an escape runs as another account. Needs the `docker` role first (apt repo),
+`/dev/net/tun` and a uid map covering the range; it checks each and confirms the daemon
+came up rootless.
+Key: `rootless_dockerd_user`, `rootless_dockerd_runtime_dir`, `rootless_dockerd_service`,
+`rootless_dockerd_subid_start`/`_count` (must not overlap another account's range).
+
 ### `wireguard` — VPN overlay
 `wg-quick` mesh between the play's hosts: every host peers with every other play
 host; hosts outside Ansible join via `wireguard_unmanaged_peers`. Auto-generates

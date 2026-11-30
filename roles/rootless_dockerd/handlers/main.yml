@@ -1,0 +1,8 @@
+---
+- name: restart rootless docker
+  ansible.builtin.systemd_service:
+    name: "{{ rootless_dockerd_service }}"
+    state: restarted
+    daemon_reload: true
+  # handlers fire under --check too; skip when the unit was never really written
+  when: not ansible_check_mode or rootless_dockerd__unit.stat.exists | default(false)
