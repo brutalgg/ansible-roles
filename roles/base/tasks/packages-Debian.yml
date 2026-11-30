@@ -23,6 +23,7 @@
     owner: root
     group: root
     mode: '0644'
+  register: base__sources_dietpi
   when:
     - base__dietpi.stat.exists
 
@@ -33,6 +34,7 @@
     owner: root
     group: root
     mode: '0644'
+  register: base__sources_deb822
   when:
     - base__use_deb822
 
@@ -43,6 +45,7 @@
     owner: root
     group: root
     mode: '0644'
+  register: base__sources_list
   when:
     - not base__dietpi.stat.exists
     - not base__use_deb822
@@ -54,15 +57,23 @@
   ansible.builtin.file:
     path: /etc/apt/sources.list
     state: absent
+  register: base__sources_legacy
   when: base__use_deb822
 
 # provisioning refreshes the cache and installs required packages but does NOT
 # upgrade versions or reboot — that is the deliberate, out-of-band update path
 # (tasks/update.yml, reached via playbooks/update.yml). see docs/STANDARDS.md §3.1.
+# a sources change forces the refresh: lists fetched from the old sources can be
+# younger than cache_valid_time while describing none of the new ones, and every
+# install below would then find no candidates. 0 means always refresh.
 - name: update apt cache
   ansible.builtin.apt:
     update_cache: true
-    cache_valid_time: "{{ base_apt_cache_valid_time }}"
+    cache_valid_time: "{{ 0 if base__sources_changed | bool else base_apt_cache_valid_time }}"
+  vars:
+    base__sources_changed: >-
+      {{ [base__sources_dietpi, base__sources_deb822, base__sources_list, base__sources_legacy]
+         | selectattr('changed', 'defined') | selectattr('changed') | list | length > 0 }}
 
 - name: ensure extra packages present
   ansible.builtin.package:
