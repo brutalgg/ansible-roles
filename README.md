@@ -180,6 +180,11 @@ Key: `act_runner_version`, `act_runner_install_mode` (`native`|`container`),
 `act_runner_config_type` (`host`|`container`), `act_runner_image`,
 `act_runner_compose_dir`, `act_runner_container_networks` (join pre-existing
 external docker networks to reach gitea by service name).
+A native runner can start jobs on a daemon other than the host's: point
+`act_runner_service_environment` at it (`DOCKER_HOST`), order the unit after it with
+`act_runner_service_after`/`act_runner_service_wants`, give the runner user that
+daemon's socket group with `act_runner_groups`, and set `act_runner_docker_group: false`
+to keep (or take) it out of the host `docker` group.
 
 ### `autorestic` — Restic backups
 Restic + autorestic with systemd timers and NFS handling (managed on VMs,

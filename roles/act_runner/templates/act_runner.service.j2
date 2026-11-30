@@ -1,7 +1,12 @@
 [Unit]
 Description=Gitea Actions runner
 Documentation=https://gitea.com/gitea/act_runner
-After=docker.service
+{% if act_runner_service_after | length > 0 %}
+After={{ act_runner_service_after | join(' ') }}
+{% endif %}
+{% if act_runner_service_wants | length > 0 %}
+Wants={{ act_runner_service_wants | join(' ') }}
+{% endif %}
 
 [Service]
 ExecStart={{ act_runner_binary }} daemon --config {{ act_runner_config_directory }}/config.yaml
@@ -11,6 +16,9 @@ TimeoutSec=0
 RestartSec=10
 Restart=always
 User={{ act_runner_user }}
+{% for name, value in act_runner_service_environment.items() %}
+Environment="{{ name }}={{ value }}"
+{% endfor %}
 
 [Install]
 WantedBy=multi-user.target
