@@ -16,15 +16,16 @@
     state: directory
     mode: '0755'
 
+# outside /tmp so the key survives reboots and the download stays idempotent
 - name: download xcaddy gpg key
   ansible.builtin.get_url:
     url: "{{ caddy_xcaddy_gpg_url }}"
-    dest: "/tmp/caddy-xcaddy.gpg"
+    dest: /usr/share/keyrings/caddy-xcaddy.asc
     mode: '0644'
 
 - name: convert gpg key to keyring format
   ansible.builtin.command: >
-    gpg --dearmor --yes -o /usr/share/keyrings/caddy-xcaddy-archive-keyring.gpg /tmp/caddy-xcaddy.gpg
+    gpg --dearmor --yes -o /usr/share/keyrings/caddy-xcaddy-archive-keyring.gpg /usr/share/keyrings/caddy-xcaddy.asc
   args:
     creates: /usr/share/keyrings/caddy-xcaddy-archive-keyring.gpg
 
