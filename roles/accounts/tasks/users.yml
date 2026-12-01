@@ -1,16 +1,25 @@
 ---
 # create the managed login accounts, install their authorized keys, and drop
 # .hushlogin for the ones that ask for it.
+- name: read the group database
+  ansible.builtin.getent:
+    database: group
+
+# under --check on a host where the admin group is not yet really created, the user
+# module rejects an existing account's membership in it, so leave groups out there.
+# append is dropped with groups: the module refuses append without groups
 - name: ensure user accounts exist
   ansible.builtin.user:
     name: "{{ item.name }}"
     shell: "{{ item.shell | default(accounts_default_shell) }}"
-    groups: "{{ [accounts_admin_group] if (item.sudo | default(false)) else omit }}"
-    append: true
+    groups: "{{ [accounts_admin_group] if accounts__join_admin else omit }}"
+    append: "{{ true if accounts__join_admin else omit }}"
     state: present
   loop: "{{ accounts_users }}"
   loop_control:
     label: "{{ item.name }}"
+  vars:
+    accounts__join_admin: "{{ (item.sudo | default(false)) and (not ansible_check_mode or accounts_admin_group in ansible_facts.getent_group) }}"
 
   # explicit path (rather than a ~user lookup) keeps this safe under --check on
   # a bare host: the user task has not really created the account yet, and the

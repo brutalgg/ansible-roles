@@ -16,6 +16,13 @@
     group: "{{ act_runner_user if act_runner_user in ansible_facts.getent_passwd else omit }}"
     mode: "0750"
 
+# the home is only really created outside --check, and register chdirs into it
+- name: check for the act runner home
+  ansible.builtin.stat:
+    path: "{{ act_runner_home }}"
+  register: act_runner__home
+  changed_when: false
+
 - name: register act runner
   ansible.builtin.command:
     cmd: >-
@@ -30,6 +37,7 @@
   environment:
     HOME: "{{ act_runner_home }}"
   no_log: true
+  when: not ansible_check_mode or act_runner__home.stat.exists
 
 - name: ensure act runner home ownership
   ansible.builtin.file:
@@ -47,9 +55,16 @@
     mode: "0644"
   notify: restart act runner
 
+- name: check for the act runner systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/act_runner.service
+  register: act_runner__unit
+  changed_when: false
+
 - name: enable and start act runner
   ansible.builtin.systemd:
     name: act_runner
     enabled: true
     state: started
     daemon_reload: true
+  when: not ansible_check_mode or act_runner__unit.stat.exists
