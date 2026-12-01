@@ -61,8 +61,9 @@ act_runner_image_force_pull: false
 act_runner_container_networks: []
 
 # execution backend: host (run jobs directly on the host) or container (run jobs
-# in docker). drives container.enabled in the rendered config and whether the
-# runner user joins the docker group.
+# in docker). drives container.enabled in the rendered config (runner < 1.0.0
+# only; later releases reject the field) and whether the runner user joins the
+# docker group.
 act_runner_config_type: container
 act_runner_container_enabled: "{{ act_runner_config_type == 'container' }}"
 

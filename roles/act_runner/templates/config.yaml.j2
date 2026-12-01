@@ -24,7 +24,9 @@ cache:
   external_server: "{{ act_runner_cache_external_server }}"
 
 container:
+{% if act_runner_version is version('1.0.0', '<') %}
   enabled: {{ act_runner_container_enabled }}
+{% endif %}
   network: "{{ act_runner_container_network }}"
   privileged: {{ act_runner_container_privileged }}
   workdir_parent: {{ act_runner_container_workdir_parent | default("") }}
