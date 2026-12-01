@@ -14,7 +14,10 @@
     name: act_runner
     state: restarted
   listen: restart act runner
-  when: act_runner_install_mode == 'native'
+  when:
+    - act_runner_install_mode == 'native'
+    # update.yml reaches here without config.yml's detect; an update implies the unit
+    - not ansible_check_mode or (act_runner__unit.stat.exists | default(true))
 
 - name: restart act runner (container)
   community.docker.docker_compose_v2:

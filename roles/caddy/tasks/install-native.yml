@@ -35,11 +35,20 @@
     dest: "/etc/apt/sources.list.d/caddy-xcaddy.list"
     mode: '0644'
 
+# under --check on a fresh host the repo above is not really added, so apt cannot
+# resolve xcaddy
+- name: check for the xcaddy apt source
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/caddy-xcaddy.list
+  register: caddy__xcaddy_source
+  changed_when: false
+
 - name: install xcaddy
   ansible.builtin.apt:
     name: xcaddy
     state: present
     update_cache: true
+  when: not ansible_check_mode or caddy__xcaddy_source.stat.exists
 
 - name: build caddy binary (with dns plugin(s) when dns-01 is enabled)
   ansible.builtin.command:
@@ -102,8 +111,15 @@
     mode: "0640"
   notify: reload caddy
 
+- name: check for the caddy systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/caddy.service
+  register: caddy__unit
+  changed_when: false
+
 - name: enable and start caddy
   ansible.builtin.service:
     name: caddy
     enabled: true
     state: started
+  when: not ansible_check_mode or caddy__unit.stat.exists
