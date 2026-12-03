@@ -39,5 +39,6 @@
     url: "{{ act_runner_download_url }}"
     dest: "{{ act_runner_binary }}"
     mode: "0755"
+    force: true
   when: act_runner__upgrade_needed
   notify: restart act runner
