@@ -204,7 +204,8 @@ Caddy, disabled by default. Installs **native** (systemd binary built with xcadd
 the default) or as a **container** (`caddy_install_mode: container` — the caddy
 image via docker compose); the same `caddy_sites` interface drives both, so a
 consumer switches modes with one var. Renders sites from `caddy_sites`: each site
-reverse-proxies an `upstream` **or** serves static files from a `root`
+reverse-proxies an `upstream`, serves static files from a `root`, **or**
+permanently redirects to `redirect_to` (308, path and query kept)
 (+ optional `encode`/`headers`), and does ACME (dns-01/http-01), `tls internal`,
 or operator-supplied certs via per-site `tls_cert`/`tls_key` (under `caddy_ssl_dir`).
 Container mode needs the `docker` role first and, for the dns-01 challenge, a
@@ -213,7 +214,7 @@ Switching an already-provisioned host between modes: run the out-of-band
 `tasks_from: teardown.yml` for the old mode first (it frees `:80`/`:443`;
 `caddy_teardown_purge` for a full wipe), then provision the new mode.
 Key: `caddy_enabled`, `caddy_install_mode`, `caddy_sites`
-(domain / upstream|root / tls per entry), `caddy_le_staging`, `caddy_resolvers`,
+(domain / upstream|root|redirect_to / tls per entry), `caddy_le_staging`, `caddy_resolvers`,
 `caddy_image`, `caddy_compose_dir`, `caddy_container_networks` (join pre-existing
 external docker networks, e.g. to `reverse_proxy server:3000` a sibling stack).
 

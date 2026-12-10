@@ -1,7 +1,9 @@
 # {{ ansible_managed }}
 {% for site in caddy_sites %}
 {{ site.domains | join(' ') }} {
-{% if site.root is defined %}
+{% if site.redirect_to is defined %}
+    redir {{ site.redirect_to | regex_replace('/+$', '') }}{uri} 308
+{% elif site.root is defined %}
     root * {{ site.root }}
     file_server
 {% else %}

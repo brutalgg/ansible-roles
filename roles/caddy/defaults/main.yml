@@ -68,12 +68,18 @@ caddy_xcaddy_repo_url: https://dl.cloudsmith.io/public/caddy/xcaddy/debian.deb.t
 # container mode. per-entry schema:
 #   name:         label; names the per-site access log (/var/log/caddy/<name>-access.log)
 #   domains:      list of public hostnames caddy serves and obtains certs for
-#   upstream:     host:port caddy reverse-proxies to. EITHER upstream OR root must
-#                 be set per site (exactly one — asserted in main.yml).
+#   upstream:     host:port caddy reverse-proxies to. exactly one of upstream,
+#                 root or redirect_to must be set per site (asserted in main.yml).
 #   root:         optional filesystem path — serve static files from here
 #                 (root * <path> + file_server) instead of reverse-proxying. in
 #                 container mode the path is bind-mounted read-only into the
 #                 container at the same path automatically.
+#   redirect_to:  optional absolute url (e.g. "https://new.example.com") —
+#                 permanently redirect every request to it instead of serving
+#                 content, keeping the path and query string
+#                 (redir <url>{uri} 308; 308 preserves the request method). a
+#                 trailing slash is dropped. the site still completes tls first,
+#                 using the same precedence as any other site.
 #   encode:       optional — response encoders, e.g. "gzip" or "zstd gzip".
 #   headers:      optional map of response headers to set, rendered as a
 #                 header { KEY "VALUE" ... } block (e.g. HSTS, X-Frame-Options).
