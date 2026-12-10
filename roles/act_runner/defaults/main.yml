@@ -26,6 +26,20 @@ act_runner_home: "/var/lib/act_runner"
 act_runner_binary: "/usr/local/bin/act_runner"
 act_runner_config_directory: "/etc/act_runner"
 
+# owner and group of the runner's config: act_runner_config_directory and its
+# config.yaml (native), or act_runner_compose_dir with its config.yaml and
+# compose.yaml (container; compose.yaml carries the registration token).
+# directories are 0750 and files 0640. both accounts must already exist — the
+# role creates only act_runner_user — and a missing one fails the run. the
+# defaults keep the config root-owned so the runner cannot rewrite it: native
+# gives the runner read access through its own group (named act_runner_user);
+# container is root:root, which the container (running as root) still reads.
+# a native runner must stay able to read config.yaml, so act_runner_config_owner
+# must be act_runner_user or act_runner_config_group one of its groups (its own,
+# docker when act_runner_docker_group, or act_runner_groups) — asserted.
+act_runner_config_owner: root
+act_runner_config_group: "{{ act_runner_user if act_runner_install_mode == 'native' else 'root' }}"
+
 act_runner_gitea_instance_url: "https://gitea.example.com"
 act_runner_name: "{{ inventory_hostname }}"
 act_runner_token: ""  # REQUIRED — supply from the control repo's vault

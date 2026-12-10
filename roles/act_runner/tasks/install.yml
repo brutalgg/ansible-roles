@@ -46,18 +46,19 @@
   when: act_runner_groups | length > 0
   notify: restart act runner
 
-- name: re-read the passwd database after ensuring the user
-  ansible.builtin.getent:
-    database: passwd
+# also re-reads passwd, so the user ensured above is visible to later tasks
+- name: resolve act runner config ownership
+  ansible.builtin.import_tasks: config-owner.yml
 
 - name: create act runner config directory
   ansible.builtin.file:
     path: "{{ act_runner_config_directory }}"
-    # owner resolves only once the account really exists; under --check on a fresh
-    # host the user isn't actually created, so omit rather than hard-fail the name
-    # lookup. real runs see the user (re-read above) and apply ownership.
-    owner: "{{ act_runner_user if act_runner_user in ansible_facts.getent_passwd else omit }}"
-    mode: "0755"
+    # owner/group resolve only once the account really exists; under --check on a
+    # fresh host the runner account isn't actually created, so omit rather than
+    # hard-fail the name lookup. real runs always resolve (asserted above).
+    owner: "{{ act_runner_config_owner if act_runner_config_owner in ansible_facts.getent_passwd else omit }}"
+    group: "{{ act_runner_config_group if act_runner_config_group in ansible_facts.getent_group else omit }}"
+    mode: "0750"
     state: directory
 
 # runner >= 5.0.0 fetches actions and reusable workflows with git, so it needs git
