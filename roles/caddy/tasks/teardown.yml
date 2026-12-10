@@ -83,6 +83,15 @@
         - caddy__compose_file.stat.exists
         - not ansible_check_mode or caddy__docker_cli.stat.exists
 
+    - name: remove the locally built caddy image (purge)
+      community.docker.docker_image_remove:
+        name: "{{ caddy_image_build_name }}"
+        tag: "{{ caddy__build_tag }}"
+      when:
+        - caddy_teardown_purge | bool
+        - caddy_image_build | bool
+        - not ansible_check_mode or caddy__docker_cli.stat.exists
+
     - name: remove caddy compose dir, cert material and logs (purge)
       ansible.builtin.file:
         path: "{{ item }}"

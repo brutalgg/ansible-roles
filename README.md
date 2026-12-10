@@ -218,9 +218,10 @@ permanently redirects to `redirect_to` (308, path and query kept)
 operator-supplied certs via per-site `tls_cert`/`tls_key` (under `caddy_ssl_dir`).
 ACME sites pick how they prove domain ownership with `acme_challenge` (see
 below); different sites in one deployment can use different challenges.
-Container mode needs the `docker` role first and, when any site uses dns-01, a
-`caddy_image` prebuilt with the dns plugin(s) (`caddy_image_has_dns_plugins`);
-deployments with no dns-01 site run on the stock image.
+Container mode needs the `docker` role first and, when any site uses dns-01, an
+image with the dns plugin(s): built on the host (`caddy_image_build`) or a
+prebuilt `caddy_image` (`caddy_image_has_dns_plugins`); deployments with no dns-01
+site run on the stock image.
 
 Switching an already-provisioned host between modes: run the out-of-band
 `tasks_from: teardown.yml` for the old mode first (it frees `:80`/`:443`;
@@ -228,7 +229,7 @@ Switching an already-provisioned host between modes: run the out-of-band
 Key: `caddy_enabled`, `caddy_install_mode`, `caddy_sites`
 (domain / upstream|root|redirect_to / tls / acme_challenge per entry),
 `caddy_dns_challenge_enabled`, `caddy_dns_provider`, `caddy_le_staging`, `caddy_resolvers`,
-`caddy_image`, `caddy_compose_dir`, `caddy_container_networks` (join pre-existing
+`caddy_image`, `caddy_image_build`, `caddy_compose_dir`, `caddy_container_networks` (join pre-existing
 external docker networks, e.g. to `reverse_proxy server:3000` a sibling stack).
 
 #### Choosing an ACME challenge
@@ -291,12 +292,22 @@ caddy_dns_plugins: [github.com/caddy-dns/godaddy]
 caddy_dns_provider: godaddy
 caddy_dns_token_env: GODADDY_API_TOKEN
 caddy_dns_token: "{{ vault_caddy_dns_token }}"
-caddy_image: registry.example.com/caddy-dns:2   # built from the Dockerfile below
-caddy_image_has_dns_plugins: true
+caddy_image: caddy:2.11.9-alpine
+caddy_image_build: true
 ```
 
-Native mode builds these plugins itself; container mode needs an image built with
-the same plugin(s), e.g.:
+Native mode builds these plugins itself. In container mode, `caddy_image_build: true`
+builds the image on the host: xcaddy runs in the matching builder image
+(`caddy_image_build_builder`, derived from `caddy_image`'s tag) and the binary is
+copied onto `caddy_image`. The stack runs `caddy-dns:<caddy_image tag>-<hash>`,
+where the hash covers the rendered Dockerfile, so bumping `caddy_image` or
+`caddy_dns_plugins` builds a new image on the next provisioning run and an
+unchanged one is never rebuilt. The build fails if `caddy_dns_provider`'s module is
+missing from the binary. `tasks_from: update.yml` rebuilds on freshly pulled base
+images.
+
+To use an image built elsewhere instead, point `caddy_image` at it and set
+`caddy_image_has_dns_plugins: true`; it can be built with, e.g.:
 
 ```dockerfile
 FROM caddy:2-builder AS builder

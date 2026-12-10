@@ -7,7 +7,8 @@
 #
 # native: install-native.yml fetches/builds the binary only when absent
 # (creates:), so the upgrade is a forced xcaddy rebuild here. container: pull the
-# new caddy_image and recreate the service.
+# new caddy_image (or, with caddy_image_build, rebuild on freshly pulled bases)
+# and recreate the service.
 
 # --- native: rebuild the caddy binary via xcaddy ---
 - name: rebuild caddy binary (native)
@@ -28,6 +29,28 @@
   changed_when: false
   when: caddy_install_mode == 'container'
 
+- name: render caddy image dockerfile
+  ansible.builtin.template:
+    src: Dockerfile.j2
+    dest: "{{ caddy_image_build_dir }}/Dockerfile"
+    mode: "0644"
+  when:
+    - caddy_install_mode == 'container'
+    - caddy_image_build | bool
+
+# rebuild even when the tag exists, to pick up a re-pushed base tag.
+- name: rebuild caddy image
+  community.docker.docker_image_build:
+    name: "{{ caddy_image_build_name }}"
+    tag: "{{ caddy__build_tag }}"
+    path: "{{ caddy_image_build_dir }}"
+    pull: true
+    rebuild: always
+  when:
+    - caddy_install_mode == 'container'
+    - caddy_image_build | bool
+    - not ansible_check_mode or caddy__docker_cli.stat.exists
+
 - name: re-render caddy compose for the new image
   ansible.builtin.template:
     src: compose.yaml.j2
@@ -42,7 +65,7 @@
     files:
       - compose.yaml
     state: present
-    pull: always
+    pull: "{{ 'never' if caddy_image_build else 'always' }}"
     recreate: auto
   when:
     - caddy_install_mode == 'container'

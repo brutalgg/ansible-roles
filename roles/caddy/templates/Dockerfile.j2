@@ -1,0 +1,9 @@
+FROM {{ caddy_image_build_builder }} AS builder
+RUN xcaddy build{% if caddy_dns_challenge_enabled %}{% for plugin in caddy_dns_plugins %} --with {{ plugin }}{% endfor %}{% endif %}
+
+FROM {{ caddy_image }}
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy
+{% if caddy_dns_challenge_enabled %}
+# fail the build, not the first certificate request, if the active provider is missing.
+RUN caddy list-modules | grep -qx dns.providers.{{ caddy_dns_provider }}
+{% endif %}

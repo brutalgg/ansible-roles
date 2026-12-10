@@ -1,7 +1,7 @@
 # {{ ansible_managed }}
 services:
   caddy:
-    image: {{ caddy_image }}
+    image: {{ caddy__run_image }}
     container_name: caddy
     restart: always
 {% if caddy_dns_challenge_enabled %}

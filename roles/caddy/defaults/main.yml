@@ -134,12 +134,26 @@ caddy_container_force_pull: false
 # the acme dns-01 challenge needs the caddy_dns_plugins compiled into the image.
 # the stock image lacks them, so container mode FAILS FAST when any site would
 # use dns-01 (caddy_dns_challenge_enabled and an acme site that does not set
-# acme_challenge: http-01 or auto) unless you set this true after supplying a
-# caddy_image prebuilt (via xcaddy) with those plugins — see the README for a
-# Dockerfile.
+# acme_challenge: http-01 or auto) unless the image has them: either build it on
+# the host (caddy_image_build) or set this true after supplying a caddy_image
+# prebuilt (via xcaddy) with those plugins — see the README for a Dockerfile.
 # leave false when no site uses dns-01 (all http-01, auto, tls_internal or
 # operator-cert).
 caddy_image_has_dns_plugins: false
+# build the image on the host instead of pulling a prebuilt one: xcaddy compiles
+# caddy_dns_plugins in a builder stage and the result is copied onto caddy_image.
+# caddy_image is then the base and must carry a version tag (caddy:2.11.9-alpine);
+# the stack runs caddy_image_build_name:<that tag>-<hash of the Dockerfile>, so
+# bumping caddy_image or caddy_dns_plugins builds a new image on the next run and
+# an unchanged one is never rebuilt. the built image stays local (never pulled
+# or pushed). needs the docker buildx plugin (the docker role installs it).
+caddy_image_build: false
+caddy_image_build_name: caddy-dns
+# the xcaddy builder image matching caddy_image's caddy version. the default maps
+# caddy:<v>-alpine to caddy:<v>-builder-alpine and caddy:<v> to caddy:<v>-builder.
+caddy_image_build_builder: '{{ caddy_image | regex_replace("^(.+):([^:/]+?)(-alpine)?$", "\1:\2-builder\3") }}'
+# where the Dockerfile is rendered as the build context.
+caddy_image_build_dir: "{{ caddy_compose_dir }}/build"
 # extra host->container bind mounts, each a raw compose volume string
 # (e.g. "/srv/www:/srv/www:ro"). site roots (caddy_sites[].root) are bind-mounted
 # automatically; use this for anything else the container needs.

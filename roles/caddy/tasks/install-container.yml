@@ -7,21 +7,23 @@
 
 # xcaddy dns-plugin caveat: native mode BUILDS caddy with caddy_dns_plugins for
 # the acme dns-01 challenge. the stock caddy image does not include those plugins,
-# so fail fast here unless the operator supplied a caddy_image prebuilt with them
+# so fail fast here unless the role builds them in (caddy_image_build) or the
+# operator supplied a caddy_image prebuilt with them
 # (caddy_image_has_dns_plugins=true). only sites that actually render a dns-01
 # challenge count: operator-cert, tls_internal and acme_challenge: http-01/auto sites
 # all work on the stock image.
 - name: assert dns-01 challenge has a plugin-capable image
   ansible.builtin.assert:
     that:
-      - not caddy__dns01_in_use or caddy_image_has_dns_plugins
+      - not caddy__dns01_in_use or caddy_image_has_dns_plugins or caddy_image_build
     fail_msg: >-
       caddy_install_mode=container with site(s) using the dns-01 challenge
       ({{ caddy__dns01_sites | map(attribute='name') | join(', ') }}) needs a
       caddy_image prebuilt (via xcaddy) with the dns plugin(s)
       ({{ caddy_dns_plugins | join(', ') }}); the stock image ({{ caddy_image }})
-      does not include them. supply such an image and set
-      caddy_image_has_dns_plugins=true, or move those sites to
+      does not include them. set caddy_image_build=true to build one on the
+      host, supply such an image and set caddy_image_has_dns_plugins=true, or
+      move those sites to
       acme_challenge: http-01 or auto / operator-supplied tls_cert/tls_key.
     quiet: true
   vars:
@@ -37,6 +39,17 @@
          | rejectattr('acme_challenge', 'in', ['http-01', 'auto'])
          | list }}
     caddy__dns01_in_use: "{{ caddy_dns_challenge_enabled and caddy__dns01_sites | length > 0 }}"
+
+# the built tag and the builder image are both derived from caddy_image's tag.
+- name: assert caddy_image carries a version tag to build from
+  ansible.builtin.assert:
+    that:
+      - caddy_image is match('^[^@]+:[^:/]+$')
+    fail_msg: >-
+      caddy_image_build=true needs caddy_image to be a tagged image without a
+      digest, e.g. caddy:2.11.9-alpine (got '{{ caddy_image }}').
+    quiet: true
+  when: caddy_image_build | bool
 
 # detect the docker CLI role-locally so the compose tasks and handlers skip
 # cleanly under --check on a host that has no docker yet (see docs/CONVENTIONS.md
@@ -94,6 +107,31 @@
 - name: deploy operator-supplied site tls material
   ansible.builtin.import_tasks: tls.yml
 
+- name: build caddy image with dns plugins
+  when: caddy_image_build | bool
+  block:
+    - name: create caddy image build dir
+      ansible.builtin.file:
+        path: "{{ caddy_image_build_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: render caddy image dockerfile
+      ansible.builtin.template:
+        src: Dockerfile.j2
+        dest: "{{ caddy_image_build_dir }}/Dockerfile"
+        mode: "0644"
+
+    # builds only when the tag is absent; the tag changes with the Dockerfile.
+    - name: build caddy image
+      community.docker.docker_image_build:
+        name: "{{ caddy_image_build_name }}"
+        tag: "{{ caddy__build_tag }}"
+        path: "{{ caddy_image_build_dir }}"
+        pull: true
+        rebuild: never
+      when: not ansible_check_mode or caddy__docker_cli.stat.exists
+
 - name: render caddyfile for the container
   ansible.builtin.template:
     src: Caddyfile.j2
@@ -116,5 +154,6 @@
     files:
       - compose.yaml
     state: present
-    pull: "{{ 'always' if caddy_container_force_pull else 'missing' }}"
+    # a built image exists only locally; pulling it would fail.
+    pull: "{{ 'never' if caddy_image_build else 'always' if caddy_container_force_pull else 'missing' }}"
   when: not ansible_check_mode or caddy__docker_cli.stat.exists

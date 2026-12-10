@@ -1,0 +1,10 @@
+---
+# tag of the locally built image: caddy_image's tag plus a hash of the rendered
+# Dockerfile, so any change to the base, builder or plugin list yields a new tag
+# (and so a build) while an unchanged one is left alone.
+caddy__build_tag: >-
+  {{ caddy_image.split(':')[-1] ~ '-'
+     ~ (lookup('ansible.builtin.template', 'Dockerfile.j2') | hash('sha256'))[:12] }}
+# the image the compose stack runs.
+caddy__run_image: >-
+  {{ (caddy_image_build_name ~ ':' ~ caddy__build_tag) if caddy_image_build | bool else caddy_image }}
