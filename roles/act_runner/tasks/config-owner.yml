@@ -1,0 +1,45 @@
+---
+# resolves and checks act_runner_config_owner/_group before any config file is
+# written. the role only ever creates act_runner_user (native), so any other
+# account must already exist; under --check on a fresh host the runner account
+# itself is not really created yet, so it is let through there.
+- name: read the passwd database
+  ansible.builtin.getent:
+    database: passwd
+
+- name: read the group database
+  ansible.builtin.getent:
+    database: group
+
+- name: validate act runner config ownership
+  ansible.builtin.assert:
+    that:
+      - >-
+        act_runner_config_owner in ansible_facts.getent_passwd
+        or (ansible_check_mode and act_runner_config_owner == act_runner_user)
+      - >-
+        act_runner_config_group in ansible_facts.getent_group
+        or (ansible_check_mode and act_runner_config_group == act_runner_user)
+    fail_msg: >-
+      act_runner_config_owner '{{ act_runner_config_owner }}' and
+      act_runner_config_group '{{ act_runner_config_group }}' must already exist
+      on the host (this role creates only act_runner_user); create them first,
+      e.g. with the accounts role.
+    quiet: true
+
+# config files are 0640, so the native daemon (running as act_runner_user) can
+# read config.yaml only as its owner or through a group it belongs to.
+- name: validate the native runner can read its config
+  ansible.builtin.assert:
+    that:
+      - >-
+        act_runner_config_owner == act_runner_user
+        or act_runner_config_group in
+        ([act_runner_user] + act_runner_groups + (['docker'] if act_runner_docker_group | bool else []))
+    fail_msg: >-
+      the native runner runs as '{{ act_runner_user }}' and could not read its
+      0640 config: make act_runner_config_owner '{{ act_runner_user }}', or set
+      act_runner_config_group to a group it belongs to (its own group, docker,
+      or one listed in act_runner_groups).
+    quiet: true
+  when: act_runner_install_mode == 'native'

@@ -33,23 +33,32 @@
     fail_msg: "act_runner_token is required (wire it from your vault in the consuming play)."
     quiet: true
 
+- name: resolve act runner config ownership
+  ansible.builtin.import_tasks: config-owner.yml
+
 - name: create act runner compose dir
   ansible.builtin.file:
     path: "{{ act_runner_compose_dir }}"
     state: directory
-    mode: "0755"
+    owner: "{{ act_runner_config_owner if act_runner_config_owner in ansible_facts.getent_passwd else omit }}"
+    group: "{{ act_runner_config_group if act_runner_config_group in ansible_facts.getent_group else omit }}"
+    mode: "0750"
 
 - name: render act runner config
   ansible.builtin.template:
     src: config.yaml.j2
     dest: "{{ act_runner_compose_dir }}/config.yaml"
-    mode: "0644"
+    owner: "{{ act_runner_config_owner if act_runner_config_owner in ansible_facts.getent_passwd else omit }}"
+    group: "{{ act_runner_config_group if act_runner_config_group in ansible_facts.getent_group else omit }}"
+    mode: "0640"
   notify: restart act runner
 
 - name: render act runner compose file
   ansible.builtin.template:
     src: compose.yaml.j2
     dest: "{{ act_runner_compose_dir }}/compose.yaml"
+    owner: "{{ act_runner_config_owner if act_runner_config_owner in ansible_facts.getent_passwd else omit }}"
+    group: "{{ act_runner_config_group if act_runner_config_group in ansible_facts.getent_group else omit }}"
     mode: "0640"
   # carries the registration token in the environment block.
   no_log: true

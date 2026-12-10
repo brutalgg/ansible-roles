@@ -9,16 +9,23 @@
   register: act_runner__docker_cli
   changed_when: false
 
+- name: resolve act runner config ownership
+  ansible.builtin.import_tasks: config-owner.yml
+
 - name: re-render act runner config for the new version
   ansible.builtin.template:
     src: config.yaml.j2
     dest: "{{ act_runner_compose_dir }}/config.yaml"
-    mode: "0644"
+    owner: "{{ act_runner_config_owner if act_runner_config_owner in ansible_facts.getent_passwd else omit }}"
+    group: "{{ act_runner_config_group if act_runner_config_group in ansible_facts.getent_group else omit }}"
+    mode: "0640"
 
 - name: re-render act runner compose for the new image
   ansible.builtin.template:
     src: compose.yaml.j2
     dest: "{{ act_runner_compose_dir }}/compose.yaml"
+    owner: "{{ act_runner_config_owner if act_runner_config_owner in ansible_facts.getent_passwd else omit }}"
+    group: "{{ act_runner_config_group if act_runner_config_group in ansible_facts.getent_group else omit }}"
     mode: "0640"
   no_log: true
 
