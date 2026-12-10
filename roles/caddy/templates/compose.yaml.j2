@@ -14,6 +14,14 @@ services:
 {% if caddy_admin_port_published %}
       - "{{ caddy_admin_port }}:2019"
 {% endif %}
+    # the image defines none. the admin api answers on loopback once the config
+    # has loaded, independent of any site or certificate.
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     volumes:
       - {{ caddy_compose_dir }}/Caddyfile:/etc/caddy/Caddyfile:ro
       - {{ caddy_ssl_dir }}:/etc/caddy/ssl:ro
