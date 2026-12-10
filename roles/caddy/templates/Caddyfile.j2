@@ -24,9 +24,16 @@
     tls {{ caddy_ssl_dir }}/{{ site.name }}.crt {{ caddy_ssl_dir }}/{{ site.name }}.key
 {% elif site.tls_internal | default(false) %}
     tls internal
+{% elif site.acme_challenge | default('') == 'http-01' %}
+    tls {
+        issuer acme {
+            dir {{ caddy_acme_ca_staging_url if site.tls_staging | default(caddy_le_staging) else caddy_acme_ca_url }}
+            disable_tlsalpn_challenge
+        }
+    }
 {% else %}
     tls {
-{% if caddy_dns_challenge_enabled %}
+{% if caddy_dns_challenge_enabled and site.acme_challenge | default('dns-01') == 'dns-01' %}
         dns {{ caddy_dns_provider }} {env.{{ caddy_dns_token_env }}}
         resolvers {{ caddy_resolvers | join(' ') }}
 {% endif %}

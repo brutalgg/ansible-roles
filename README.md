@@ -206,17 +206,96 @@ image via docker compose); the same `caddy_sites` interface drives both, so a
 consumer switches modes with one var. Renders sites from `caddy_sites`: each site
 reverse-proxies an `upstream`, serves static files from a `root`, **or**
 permanently redirects to `redirect_to` (308, path and query kept)
-(+ optional `encode`/`headers`), and does ACME (dns-01/http-01), `tls internal`,
-or operator-supplied certs via per-site `tls_cert`/`tls_key` (under `caddy_ssl_dir`).
-Container mode needs the `docker` role first and, for the dns-01 challenge, a
-`caddy_image` prebuilt with the dns plugin(s) (`caddy_image_has_dns_plugins`).
+(+ optional `encode`/`headers`), and does ACME, `tls internal`, or
+operator-supplied certs via per-site `tls_cert`/`tls_key` (under `caddy_ssl_dir`).
+ACME sites pick how they prove domain ownership with `acme_challenge` (see
+below); different sites in one deployment can use different challenges.
+Container mode needs the `docker` role first and, when any site uses dns-01, a
+`caddy_image` prebuilt with the dns plugin(s) (`caddy_image_has_dns_plugins`);
+deployments with no dns-01 site run on the stock image.
+
 Switching an already-provisioned host between modes: run the out-of-band
 `tasks_from: teardown.yml` for the old mode first (it frees `:80`/`:443`;
 `caddy_teardown_purge` for a full wipe), then provision the new mode.
 Key: `caddy_enabled`, `caddy_install_mode`, `caddy_sites`
-(domain / upstream|root|redirect_to / tls per entry), `caddy_le_staging`, `caddy_resolvers`,
+(domain / upstream|root|redirect_to / tls / acme_challenge per entry),
+`caddy_dns_challenge_enabled`, `caddy_dns_provider`, `caddy_le_staging`, `caddy_resolvers`,
 `caddy_image`, `caddy_compose_dir`, `caddy_container_networks` (join pre-existing
 external docker networks, e.g. to `reverse_proxy server:3000` a sibling stack).
+
+#### Choosing an ACME challenge
+
+`acme_challenge` applies only to sites that get a public certificate over ACME.
+Sites with `tls_cert`/`tls_key` or `tls_internal: true` never contact a CA and
+ignore it.
+
+| `acme_challenge` | How the CA verifies the domain | Inbound reachability needed | Extra requirements | Wildcards |
+| --- | --- | --- | --- | --- |
+| `dns-01` | looks up a `_acme-challenge` TXT record that Caddy creates through the DNS provider's API | none | `caddy_dns_challenge_enabled`, provider token, plugin-enabled build/image | yes |
+| `http-01` | fetches `http://<domain>/.well-known/acme-challenge/…` | public **:80** reaching Caddy | none | no |
+| `auto` | Caddy tries HTTP-01 or TLS-ALPN-01 and falls back to the other on failure | public **:80 or :443** reaching Caddy | for TLS-ALPN-01, :443 must reach Caddy without TLS terminated in front | no |
+| *(unset)* | `dns-01` when `caddy_dns_challenge_enabled`, otherwise `auto` | as above | as above | as above |
+
+How they differ:
+
+- **`dns-01`** never needs inbound connections, so it is the only choice for
+  wildcard names and for hostnames that resolve publicly but whose host isn't
+  reachable from the internet. Every site using it shares the global
+  `caddy_dns_provider` and token.
+- **`http-01`** uses exactly one, predictable path: plain HTTP on port 80.
+  TLS-ALPN-01 is disabled for the site, and DNS-01 is not used even when it is
+  enabled for other sites. It works when something in front of Caddy terminates
+  TLS on :443 (a proxied CDN record, a TLS-terminating load balancer) as long
+  as :80 is forwarded to Caddy. If :80 is blocked, issuance and renewal fail.
+- **`auto`** is Caddy's built-in behaviour: HTTP-01 **and** TLS-ALPN-01 are both
+  enabled, Caddy picks one and retries with the other on failure.
+  TLS-ALPN-01 is a TLS handshake on :443 using
+  the `acme-tls/1` protocol, answered by Caddy with a special validation
+  certificate, so it only works when that handshake reaches Caddy itself (SNI
+  passthrough is fine; TLS termination in front is not). Use it when only one
+  of :80/:443 is guaranteed to be open, or as a "just in case" fallback. The
+  trade-offs: which challenge ran varies between renewals, and an attempt that
+  can't succeed (e.g. TLS-ALPN behind a TLS-terminating proxy) still counts
+  toward Let's Encrypt's failed-validation rate limit before Caddy falls back.
+  Like `http-01`, it ignores DNS-01 even when that is enabled globally.
+
+Rules of thumb: wildcard or not publicly reachable → `dns-01`; :80 open and
+you want predictable validation → `http-01`; unsure which public port will be
+open → `auto`.
+
+Port notes: the CA always connects to the standard ports 80/443 on the
+domain's public address. In container mode, `caddy_http_port` /
+`caddy_https_port` (and any NAT or firewall in between) must route those public
+ports to the container for `http-01`/`auto`.
+
+#### dns-01 provider setup
+
+The provider is global; `caddy_dns_token` comes from vault.
+
+| provider | `caddy_dns_plugins` / `caddy_dns_provider` | `caddy_dns_token_env` | `caddy_dns_token` |
+| --- | --- | --- | --- |
+| Cloudflare | `github.com/caddy-dns/cloudflare` / `cloudflare` | `CLOUDFLARE_API_TOKEN` | API token with Zone → DNS → Edit |
+| GoDaddy | `github.com/caddy-dns/godaddy` / `godaddy` | `GODADDY_API_TOKEN` | `<api key>:<api secret>` (production key) |
+
+```yaml
+# control repo group_vars, e.g. GoDaddy in container mode
+caddy_dns_plugins: [github.com/caddy-dns/godaddy]
+caddy_dns_provider: godaddy
+caddy_dns_token_env: GODADDY_API_TOKEN
+caddy_dns_token: "{{ vault_caddy_dns_token }}"
+caddy_image: registry.example.com/caddy-dns:2   # built from the Dockerfile below
+caddy_image_has_dns_plugins: true
+```
+
+Native mode builds these plugins itself; container mode needs an image built with
+the same plugin(s), e.g.:
+
+```dockerfile
+FROM caddy:2-builder AS builder
+RUN xcaddy build --with github.com/caddy-dns/cloudflare --with github.com/caddy-dns/godaddy
+FROM caddy:2-alpine
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy
+```
 
 ### `gitea` — self-hosted git host
 Compose stack (gitea + its own postgres). **Standalone by default**: reachable

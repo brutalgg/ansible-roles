@@ -21,9 +21,14 @@
     that:
       - ([item.root is defined, item.upstream is defined, item.redirect_to is defined] | select | list | length) == 1
       - item.redirect_to is not defined or item.redirect_to is match('https?://[^/]')
+      - item.acme_challenge | default('dns-01') in ['dns-01', 'http-01', 'auto']
+      # dns-01 needs the provider plugin, which is only built/expected when enabled.
+      - item.acme_challenge | default('') != 'dns-01' or caddy_dns_challenge_enabled
     fail_msg: >-
       invalid caddy_sites entry '{{ item.name }}': it needs exactly one of root:,
-      upstream: or redirect_to:, and redirect_to must be an absolute http(s) url.
+      upstream: or redirect_to:; redirect_to must be an absolute http(s) url;
+      acme_challenge must be dns-01, http-01 or auto, and dns-01 requires
+      caddy_dns_challenge_enabled.
     quiet: true
   loop: "{{ caddy_sites }}"
   loop_control:

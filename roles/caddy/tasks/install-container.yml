@@ -8,20 +8,35 @@
 # xcaddy dns-plugin caveat: native mode BUILDS caddy with caddy_dns_plugins for
 # the acme dns-01 challenge. the stock caddy image does not include those plugins,
 # so fail fast here unless the operator supplied a caddy_image prebuilt with them
-# (caddy_image_has_dns_plugins=true). the common container case — operator-supplied
-# tls_cert/tls_key sites, no dns-01 — works on the stock image.
+# (caddy_image_has_dns_plugins=true). only sites that actually render a dns-01
+# challenge count: operator-cert, tls_internal and acme_challenge: http-01/auto sites
+# all work on the stock image.
 - name: assert dns-01 challenge has a plugin-capable image
   ansible.builtin.assert:
     that:
-      - not caddy_dns_challenge_enabled or caddy_image_has_dns_plugins
+      - not caddy__dns01_in_use or caddy_image_has_dns_plugins
     fail_msg: >-
-      caddy_install_mode=container with caddy_dns_challenge_enabled needs a
+      caddy_install_mode=container with site(s) using the dns-01 challenge
+      ({{ caddy__dns01_sites | map(attribute='name') | join(', ') }}) needs a
       caddy_image prebuilt (via xcaddy) with the dns plugin(s)
       ({{ caddy_dns_plugins | join(', ') }}); the stock image ({{ caddy_image }})
       does not include them. supply such an image and set
-      caddy_image_has_dns_plugins=true, or disable the dns-01 challenge and use
-      operator-supplied tls_cert/tls_key sites.
+      caddy_image_has_dns_plugins=true, or move those sites to
+      acme_challenge: http-01 or auto / operator-supplied tls_cert/tls_key.
     quiet: true
+  vars:
+    # mirrors the tls precedence in Caddyfile.j2: tls_cert > tls_internal > acme.
+    # product + combine fills in the optional keys so the attribute tests never
+    # see an undefined value.
+    caddy__dns01_sites: >-
+      {{ [{'tls_internal': false, 'acme_challenge': ''}]
+         | product(caddy_sites)
+         | map('ansible.builtin.combine')
+         | rejectattr('tls_cert', 'defined')
+         | rejectattr('tls_internal')
+         | rejectattr('acme_challenge', 'in', ['http-01', 'auto'])
+         | list }}
+    caddy__dns01_in_use: "{{ caddy_dns_challenge_enabled and caddy__dns01_sites | length > 0 }}"
 
 # detect the docker CLI role-locally so the compose tasks and handlers skip
 # cleanly under --check on a host that has no docker yet (see docs/CONVENTIONS.md
