@@ -39,9 +39,11 @@ caddy_resolvers:
   - 1.0.0.1
 
 # --- ACME DNS-01 challenge ---
-# master switch. true: caddy is BUILT with the dns plugin(s) below and sites use
-# dns-01 to obtain certs (required for wildcards / internal-only domains). false:
-# plain caddy is built and sites fall back to http-01 (or per-site tls_internal).
+# master switch. true: caddy is BUILT with the dns plugin(s) below and acme sites
+# use dns-01 to obtain certs (required for wildcards / internal-only domains)
+# unless they set acme_challenge: http-01 or auto. false: plain caddy is built and acme
+# sites use caddy's default http-01/tls-alpn-01 challenges; a site may not select
+# acme_challenge: dns-01 (asserted in main.yml).
 caddy_dns_challenge_enabled: true
 # xcaddy dns provider module(s) compiled into the binary. list more than one to
 # build a binary that supports several providers, e.g.:
@@ -52,11 +54,14 @@ caddy_dns_plugins:
 # the active provider used in the Caddyfile tls block — must be one of the plugins
 # built above — plus the env var its token is read from and the token value.
 #   cloudflare -> provider: cloudflare, token env: CLOUDFLARE_API_TOKEN
+#                 token: an api token with Zone.DNS edit on the zone(s)
 #   godaddy    -> provider: godaddy,    token env: GODADDY_API_TOKEN
+#                 token: "<api key>:<api secret>" (production key, not ote)
+# the provider is global; sites choose only whether to use it (acme_challenge).
 caddy_dns_provider: cloudflare
 caddy_dns_token_env: CLOUDFLARE_API_TOKEN
-# the provider api token — supplied from the control repo (kept out of this
-# role's namespace, like other secrets).
+# the provider api token. wire it to a vault value in the control repo, e.g.
+#   caddy_dns_token: "{{ vault_caddy_dns_token }}"
 caddy_dns_token: ""
 
 # --- xcaddy build toolchain sources (override for an internal apt mirror) ---
@@ -68,22 +73,43 @@ caddy_xcaddy_repo_url: https://dl.cloudsmith.io/public/caddy/xcaddy/debian.deb.t
 # container mode. per-entry schema:
 #   name:         label; names the per-site access log (/var/log/caddy/<name>-access.log)
 #   domains:      list of public hostnames caddy serves and obtains certs for
-#   upstream:     host:port caddy reverse-proxies to. EITHER upstream OR root must
-#                 be set per site (exactly one — asserted in main.yml).
+#   upstream:     host:port caddy reverse-proxies to. exactly one of upstream,
+#                 root or redirect_to must be set per site (asserted in main.yml).
 #   root:         optional filesystem path — serve static files from here
 #                 (root * <path> + file_server) instead of reverse-proxying. in
 #                 container mode the path is bind-mounted read-only into the
 #                 container at the same path automatically.
+#   redirect_to:  optional absolute url (e.g. "https://new.example.com") —
+#                 permanently redirect every request to it instead of serving
+#                 content, keeping the path and query string
+#                 (redir <url>{uri} 308; 308 preserves the request method). a
+#                 trailing slash is dropped. the site still completes tls first,
+#                 using the same precedence as any other site.
 #   encode:       optional — response encoders, e.g. "gzip" or "zstd gzip".
 #   headers:      optional map of response headers to set, rendered as a
 #                 header { KEY "VALUE" ... } block (e.g. HSTS, X-Frame-Options).
 #   tls_staging:  optional bool — use le staging for this site only (default caddy_le_staging)
+#   acme_challenge: optional "dns-01", "http-01" or "auto" — the acme challenge
+#                 for this site. unset: dns-01 when caddy_dns_challenge_enabled,
+#                 else auto. ignored for tls_cert / tls_internal sites.
+#                   dns-01:  requires caddy_dns_challenge_enabled.
+#                   http-01: ONLY http-01 (tls-alpn disabled); needs the domains
+#                            publicly reachable on port 80 (in container mode
+#                            caddy_http_port must receive public :80).
+#                   auto:    caddy's default — http-01 and tls-alpn-01, falling
+#                            back between them; works with only one of public
+#                            :80 / :443 reachable, but tls-alpn needs :443 to
+#                            reach caddy without tls terminated in front.
+#                 http-01 and auto ignore dns-01 even when it is enabled for
+#                 other sites.
+#                 README "Choosing an ACME challenge" compares the three.
 #   tls_internal: optional bool — use caddy's internal ca instead of public le (default false)
 #   tls_cert:     optional PEM — operator-supplied public cert (e.g. signed by an
 #                 internal ca). when set, caddy uses this static cert/key pair for
 #                 the site instead of acme, and tls_key must be set too.
 #   tls_key:      optional PEM — the private key for tls_cert (wire from vault).
-# precedence when more than one is set: tls_cert > tls_internal > acme.
+# precedence when more than one is set: tls_cert > tls_internal > acme
+# (acme_challenge selects how the acme case validates).
 caddy_sites: []
 
 # --- container install mode ---
@@ -106,10 +132,13 @@ caddy_admin_port: 2019
 # only when the image is absent. deliberate upgrades live in update.yml.
 caddy_container_force_pull: false
 # the acme dns-01 challenge needs the caddy_dns_plugins compiled into the image.
-# the stock image lacks them, so container mode FAILS FAST when
-# caddy_dns_challenge_enabled is true unless you set this true after supplying a
-# caddy_image prebuilt (via xcaddy) with those plugins. leave false for the common
-# no-dns-01 case.
+# the stock image lacks them, so container mode FAILS FAST when any site would
+# use dns-01 (caddy_dns_challenge_enabled and an acme site that does not set
+# acme_challenge: http-01 or auto) unless you set this true after supplying a
+# caddy_image prebuilt (via xcaddy) with those plugins — see the README for a
+# Dockerfile.
+# leave false when no site uses dns-01 (all http-01, auto, tls_internal or
+# operator-cert).
 caddy_image_has_dns_plugins: false
 # extra host->container bind mounts, each a raw compose volume string
 # (e.g. "/srv/www:/srv/www:ro"). site roots (caddy_sites[].root) are bind-mounted
