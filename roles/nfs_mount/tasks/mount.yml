@@ -2,10 +2,10 @@
 - name: verify required nfs mount variables
   ansible.builtin.assert:
     that:
-      - nfs_mounts | length > 0
-      - nfs_mounts | rejectattr('src', 'defined') | list | length == 0
-      - nfs_mounts | rejectattr('path', 'defined') | list | length == 0
-    fail_msg: "nfs_mount requires a non-empty nfs_mounts list, each entry with src (server:/export/path) and path."
+      - nfs_mount_shares | length > 0
+      - nfs_mount_shares | rejectattr('src', 'defined') | list | length == 0
+      - nfs_mount_shares | rejectattr('path', 'defined') | list | length == 0
+    fail_msg: "nfs_mount requires a non-empty nfs_mount_shares list, each entry with src (server:/export/path) and path."
 
 - name: install nfs client
   ansible.builtin.apt:
@@ -17,7 +17,7 @@
 # enabling a waiter for a manager that runs nothing would just stall boot.
 # this plumbing is host-wide, so it runs once ahead of the per-mount loop.
 - name: check whether systemd-networkd is active
-  ansible.builtin.command: systemctl is-active systemd-networkd
+  ansible.builtin.command: systemctl is-active systemd-networkd  # noqa: command-instead-of-module (read-only probe of the unit state)
   register: nfs_mount__networkd
   changed_when: false
   failed_when: false
@@ -31,7 +31,7 @@
     - nfs_mount__networkd.rc == 0
 
 - name: check whether ifupdown networking is active
-  ansible.builtin.command: systemctl is-active networking
+  ansible.builtin.command: systemctl is-active networking  # noqa: command-instead-of-module (read-only probe of the unit state)
   register: nfs_mount__ifupdown
   changed_when: false
   failed_when: false
@@ -56,7 +56,7 @@
 # per entry rather than three parallel loops.
 - name: establish each nfs mount
   ansible.builtin.include_tasks: mount_one.yml
-  loop: "{{ nfs_mounts }}"
+  loop: "{{ nfs_mount_shares }}"
   loop_control:
     loop_var: nfs_mount__entry
     label: "{{ nfs_mount__entry.path | default('?') }}"

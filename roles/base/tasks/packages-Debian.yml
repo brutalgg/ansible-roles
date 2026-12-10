@@ -69,7 +69,7 @@
 - name: update apt cache
   ansible.builtin.apt:
     update_cache: true
-    cache_valid_time: "{{ 0 if base__sources_changed | bool else base_apt_cache_valid_time }}"
+    cache_valid_time: "{{ 0 if base__sources_changed else base_apt_cache_valid_time }}"
   vars:
     base__sources_changed: >-
       {{ [base__sources_dietpi, base__sources_deb822, base__sources_list, base__sources_legacy]
