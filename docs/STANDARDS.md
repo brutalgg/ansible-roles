@@ -137,8 +137,13 @@ Adding a distro is then additive: drop in `vars/<family>.yml` +
 Run before committing:
 
 ```bash
-ansible-lint && yamllint .
+ansible-lint --strict && yamllint --strict .
 ```
+
+CI (`.gitea/workflows/lint.yml`) runs the same pair on every pull request and on
+`main`, and additionally fails on any ansible-core `[WARNING]` or
+`[DEPRECATION WARNING]` printed while linting. `requirements.yml` lists the
+collections the roles need; `ansible-lint` installs it on first run.
 
 - `.ansible-lint` skips `name[casing]` (all-lowercase task names are intentional).
 - `.yamllint` allows long lines where unavoidable (SSH keys, signed-by repo URLs).

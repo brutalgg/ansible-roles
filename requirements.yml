@@ -1,0 +1,10 @@
+---
+# Collections the roles call. Consumers install their own copy (see README);
+# this file serves CI and local `ansible-lint`, which installs it automatically.
+collections:
+  - name: ansible.posix
+    version: ">=2.0.0,<3.0.0"
+  - name: community.docker
+    version: ">=5.0.0,<6.0.0"
+  - name: community.general
+    version: ">=12.0.0,<13.0.0"

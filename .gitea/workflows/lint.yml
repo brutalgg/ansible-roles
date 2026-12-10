@@ -1,0 +1,75 @@
+---
+# Lint every pull request (and main, so a red main is visible) with the same
+# checks docs/STANDARDS.md §3 asks for before committing. Fails on:
+#   - yamllint errors or warnings (--strict)
+#   - ansible-lint violations or warnings at the production profile (--strict)
+#   - any ansible-core [WARNING] or [DEPRECATION WARNING] printed while linting
+name: lint
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+
+defaults:
+  run:
+    # explicit bash runs steps with -eo pipefail
+    shell: bash
+
+env:
+  # bump these together; ansible-lint pins compatible ansible-core releases
+  PYTHON_VERSION: "3.13"
+  ANSIBLE_CORE_VERSION: "2.22.1"
+  ANSIBLE_LINT_VERSION: "26.11.1"
+  YAMLLINT_VERSION: "1.38.0"
+  LINT_VENV: /opt/lint
+
+jobs:
+  lint:
+    # the "default" runner image is alpine-based (ghcr.io/brutalgg/deploy):
+    # it has bash and node for actions, but no python, and setup-python does
+    # not support musl, so uv provides the interpreter
+    runs-on: default
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install linters
+        run: |
+          apk add --no-cache uv
+          uv venv --python "${PYTHON_VERSION}" "${LINT_VENV}"
+          echo "${LINT_VENV}/bin" >> "${GITHUB_PATH}"
+          VIRTUAL_ENV="${LINT_VENV}" uv pip install \
+            "ansible-core==${ANSIBLE_CORE_VERSION}" \
+            "ansible-lint==${ANSIBLE_LINT_VERSION}" \
+            "yamllint==${YAMLLINT_VERSION}"
+
+      - name: install collections
+        run: ansible-galaxy collection install -r requirements.yml
+
+      - name: yamllint
+        run: yamllint --strict .
+
+      # runs even when yamllint failed, so one push reports both
+      - name: ansible-lint
+        if: success() || failure()
+        run: ansible-lint --strict 2>&1 | tee "${RUNNER_TEMP:-/tmp}/ansible-lint.log"
+
+      # ansible-lint exits 0 on ansible-core's own warnings and deprecations, so
+      # they are picked out of its output. ignored lines:
+      #   - the hint ansible-core appends whenever it prints a deprecation
+      #   - deprecations of ansible-core's bundled oneline/tree callbacks, which
+      #     it prints on every run regardless of this repo's content
+      - name: ansible warnings and deprecations
+        if: success() || failure()
+        run: |
+          log="${RUNNER_TEMP:-/tmp}/ansible-lint.log"
+          [[ -f "$log" ]] || { echo "::error::ansible-lint did not run"; exit 1; }
+          found=$(grep -E '^\[(DEPRECATION )?WARNING\]' "$log" \
+            | grep -vE '^\[WARNING\]: Deprecation warnings can be disabled' \
+            | grep -vE '^\[DEPRECATION WARNING\]: (oneline|tree) has been deprecated\. Use another callback plugin' \
+            || true)
+          if [[ -n "$found" ]]; then
+            while IFS= read -r line; do echo "::error::${line}"; done <<< "$found"
+            exit 1
+          fi
+          echo "no ansible warnings or deprecations"
