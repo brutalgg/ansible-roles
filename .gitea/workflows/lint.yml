@@ -33,9 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # gnu tar: actions/cache passes flags busybox tar rejects
       - name: install linters
         run: |
-          apk add --no-cache uv
+          apk add --no-cache uv tar
           uv venv --python "${PYTHON_VERSION}" "${LINT_VENV}"
           echo "${LINT_VENV}/bin" >> "${GITHUB_PATH}"
           VIRTUAL_ENV="${LINT_VENV}" uv pip install \
@@ -43,7 +44,17 @@ jobs:
             "ansible-lint==${ANSIBLE_LINT_VERSION}" \
             "yamllint==${YAMLLINT_VERSION}"
 
+      # keyed on requirements.yml alone: newer releases inside its version
+      # ranges are picked up only when the file changes
+      - name: cache collections
+        id: collections
+        uses: actions/cache@v4
+        with:
+          path: ~/.ansible/collections
+          key: ansible-collections-${{ hashFiles('requirements.yml') }}
+
       - name: install collections
+        if: steps.collections.outputs.cache-hit != 'true'
         run: ansible-galaxy collection install -r requirements.yml
 
       - name: yamllint
