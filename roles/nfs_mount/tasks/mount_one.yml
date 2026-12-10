@@ -1,5 +1,5 @@
 ---
-# per-entry: nfs_mount__entry is {src, path, opts?} from the nfs_mounts loop.
+# per-entry: nfs_mount__entry is {src, path, opts?} from the nfs_mount_shares loop.
 
 # the mountpoint only needs to exist before the first mount — once the share
 # is mounted the path belongs to the remote fs, and enforcing a mode on it
