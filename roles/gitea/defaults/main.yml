@@ -59,6 +59,7 @@ gitea_ssh_domain: "{{ gitea_domain }}"
 gitea_http_bind: "0.0.0.0"
 gitea_http_published_port: "3000"
 # git-over-ssh. the rootless image runs an internal sshd on 2222.
+gitea_ssh_enabled: true
 gitea_ssh_bind: "0.0.0.0"
 gitea_ssh_published_port: "2222"
 
@@ -96,10 +97,17 @@ gitea_session_lifetime: 3600  # seconds
 # proxies caddy/traefik trust for X-Forwarded-*. empty (standalone) = trust none;
 # behind a proxy set to "*" or the proxy's ip.
 gitea_reverse_proxy_trusted_proxies: ""
+gitea_reverse_proxy_limit: 1
+
+gitea_log_mode: console
+gitea_log_level: info
+gitea_db_log_sql: false
+gitea_update_checker_enabled: false
 
 # --- registration / visibility policy ---
 gitea_disable_registration: false
 gitea_require_signin_view: false
+gitea_register_email_confirm: false
 gitea_register_manual_confirm: false
 gitea_enable_captcha: false
 gitea_default_keep_email_private: false
@@ -122,9 +130,13 @@ gitea_enable_openid_signup: false
 # --- repository ---
 # force new repos private by default. empty = leave gitea's default (false).
 gitea_repository_default_private: ""
+gitea_repository_default_merge_style: merge
+gitea_repository_default_trust_model: committer
 
 # --- mailer (off by default) ---
 gitea_mailer_enabled: false
+gitea_enable_notify_mail: "{{ gitea_mailer_enabled }}"
+gitea_mailer_protocol: smtp
 gitea_mailer_host: ""
 gitea_mailer_port: "25"
 gitea_mailer_from: "Gitea <no-reply@{{ gitea_domain }}>"

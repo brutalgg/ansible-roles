@@ -25,7 +25,9 @@ services:
       - /etc/ssl/certs:/etc/ssl/certs:ro
     ports:
       - "{{ gitea_http_bind }}:{{ gitea_http_published_port }}:3000"
+{% if gitea_ssh_enabled %}
       - "{{ gitea_ssh_bind }}:{{ gitea_ssh_published_port }}:2222"
+{% endif %}
     healthcheck:
 {% if gitea_tls_enabled %}
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--no-check-certificate", "--spider", "https://localhost:3000/api/healthz"]

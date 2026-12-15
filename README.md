@@ -334,6 +334,19 @@ reach `server`/`db` by name), `gitea_extra_config`.
 Set `gitea_session_lifetime` in seconds to control `SESSION_LIFE_TIME` in
 `[session]`. The default is `3600` (one hour).
 
+Other settings are available in [the role defaults](roles/gitea/defaults/main.yml).
+
+- Set `gitea_ssh_enabled: false` to disable Git over SSH and omit its Compose port.
+- Set `gitea_reverse_proxy_limit` alongside `gitea_reverse_proxy_trusted_proxies`.
+- Use `gitea_repository_default_merge_style` and `gitea_repository_default_trust_model`
+  for pull requests and signed commits.
+- Configure `gitea_log_mode`, `gitea_log_level`, `gitea_db_log_sql` and
+  `gitea_update_checker_enabled` independently.
+- With the mailer enabled, set `gitea_mailer_protocol` and optionally enable
+  `gitea_register_email_confirm`. `gitea_enable_notify_mail` follows
+  `gitea_mailer_enabled` by default. Set it to false to send confirmation
+  emails without enabling notification mail.
+
 ### `nfs_mount` — NFS client mounts
 Mounts a list of NFS shares in the guest and keeps `/etc/fstab` in step. No
 credentials — auth is the server-side export rule for this host's IP, so every
