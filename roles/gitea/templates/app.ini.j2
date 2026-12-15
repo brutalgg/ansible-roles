@@ -17,10 +17,10 @@ LOCAL_COPY_PATH = /tmp/gitea/local-repo
 TEMP_PATH = /tmp/gitea/uploads
 
 [repository.pull-request]
-DEFAULT_MERGE_STYLE = merge
+DEFAULT_MERGE_STYLE = {{ gitea_repository_default_merge_style }}
 
 [repository.signing]
-DEFAULT_TRUST_MODEL = committer
+DEFAULT_TRUST_MODEL = {{ gitea_repository_default_trust_model }}
 
 [server]
 APP_DATA_PATH = /var/lib/gitea
@@ -33,8 +33,8 @@ ROOT_URL = {{ gitea_root_url }}
 CERT_FILE = /etc/gitea/tls/cert.pem
 KEY_FILE = /etc/gitea/tls/key.pem
 {% endif %}
-DISABLE_SSH = false
-START_SSH_SERVER = true
+DISABLE_SSH = {{ gitea_ssh_enabled | ternary('false', 'true') }}
+START_SSH_SERVER = {{ gitea_ssh_enabled | ternary('true', 'false') }}
 SSH_PORT = {{ gitea_ssh_published_port }}
 SSH_LISTEN_PORT = 2222
 BUILTIN_SSH_SERVER_USER = git
@@ -51,12 +51,12 @@ USER = {{ gitea_db_user }}
 PASSWD = {{ gitea_postgres_password }}
 SCHEMA =
 SSL_MODE = disable
-LOG_SQL = false
+LOG_SQL = {{ gitea_db_log_sql | ternary('true', 'false') }}
 
 [session]
 PROVIDER_CONFIG = /var/lib/gitea/data/sessions
 PROVIDER = file
-SESSION_LIFE_TIME = 3600
+SESSION_LIFE_TIME = {{ gitea_session_lifetime }}
 
 [picture]
 AVATAR_UPLOAD_PATH = /var/lib/gitea/data/avatars
@@ -67,25 +67,25 @@ PATH = /var/lib/gitea/data/attachments
 
 [log]
 ROOT_PATH = /var/lib/gitea/data/log
-MODE = console
-LEVEL = info
+MODE = {{ gitea_log_mode }}
+LEVEL = {{ gitea_log_level }}
 
 [security]
 INSTALL_LOCK = true
 SECRET_KEY = {{ gitea_secret_key }}
 INTERNAL_TOKEN = {{ gitea_internal_token }}
-REVERSE_PROXY_LIMIT = 1
+REVERSE_PROXY_LIMIT = {{ gitea_reverse_proxy_limit }}
 REVERSE_PROXY_TRUSTED_PROXIES = {{ gitea_reverse_proxy_trusted_proxies }}
 PASSWORD_HASH_ALGO = {{ gitea_password_hash_algo }}
 
 [service]
 DISABLE_REGISTRATION = {{ gitea_disable_registration | ternary('true', 'false') }}
 REQUIRE_SIGNIN_VIEW = {{ gitea_require_signin_view | ternary('true', 'false') }}
-REGISTER_EMAIL_CONFIRM = false
+REGISTER_EMAIL_CONFIRM = {{ gitea_register_email_confirm | ternary('true', 'false') }}
 REGISTER_MANUAL_CONFIRM = {{ gitea_register_manual_confirm | ternary('true', 'false') }}
 ALLOW_ONLY_INTERNAL_REGISTRATION = {{ gitea_allow_only_internal_registration | ternary('true', 'false') }}
 ALLOW_ONLY_EXTERNAL_REGISTRATION = {{ gitea_allow_only_external_registration | ternary('true', 'false') }}
-ENABLE_NOTIFY_MAIL = {{ gitea_mailer_enabled | ternary('true', 'false') }}
+ENABLE_NOTIFY_MAIL = {{ gitea_enable_notify_mail | ternary('true', 'false') }}
 ENABLE_CAPTCHA = {{ gitea_enable_captcha | ternary('true', 'false') }}
 DEFAULT_KEEP_EMAIL_PRIVATE = {{ gitea_default_keep_email_private | ternary('true', 'false') }}
 DEFAULT_ALLOW_CREATE_ORGANIZATION = {{ gitea_default_allow_create_organization | ternary('true', 'false') }}
@@ -103,7 +103,7 @@ PATH = /var/lib/gitea/git/lfs
 [mailer]
 ENABLED = {{ gitea_mailer_enabled | ternary('true', 'false') }}
 {% if gitea_mailer_enabled %}
-PROTOCOL = smtp
+PROTOCOL = {{ gitea_mailer_protocol }}
 SMTP_ADDR = {{ gitea_mailer_host }}
 SMTP_PORT = {{ gitea_mailer_port }}
 FROM = {{ gitea_mailer_from }}
@@ -118,7 +118,7 @@ ENABLE_OPENID_SIGNUP = {{ gitea_enable_openid_signup | ternary('true', 'false') 
 JWT_SECRET = {{ gitea_jwt_secret }}
 
 [cron.update_checker]
-ENABLED = false
+ENABLED = {{ gitea_update_checker_enabled | ternary('true', 'false') }}
 {% if gitea_mirror_default_interval | length > 0 or gitea_mirror_min_interval | length > 0 %}
 
 [mirror]
