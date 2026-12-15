@@ -331,6 +331,8 @@ Key: `gitea_domain`, `gitea_version`, `gitea_uid`/`gitea_gid`, `gitea_http_bind`
 (pg18 → `/var/lib/postgresql`), `gitea_data_bind`/`_volume_opts` (host path or NFS),
 `gitea_container_networks` (join pre-existing external docker networks so siblings
 reach `server`/`db` by name), `gitea_extra_config`.
+Set `gitea_session_lifetime` in seconds to control `SESSION_LIFE_TIME` in
+`[session]`. The default is `3600` (one hour).
 
 ### `nfs_mount` — NFS client mounts
 Mounts a list of NFS shares in the guest and keeps `/etc/fstab` in step. No

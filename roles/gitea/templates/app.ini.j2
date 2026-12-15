@@ -56,7 +56,7 @@ LOG_SQL = false
 [session]
 PROVIDER_CONFIG = /var/lib/gitea/data/sessions
 PROVIDER = file
-SESSION_LIFE_TIME = 3600
+SESSION_LIFE_TIME = {{ gitea_session_lifetime }}
 
 [picture]
 AVATAR_UPLOAD_PATH = /var/lib/gitea/data/avatars

@@ -92,6 +92,7 @@ gitea_lfs_jwt_secret: ""
 gitea_offline_mode: true
 gitea_lfs_enabled: true
 gitea_password_hash_algo: pbkdf2
+gitea_session_lifetime: 3600  # seconds
 # proxies caddy/traefik trust for X-Forwarded-*. empty (standalone) = trust none;
 # behind a proxy set to "*" or the proxy's ip.
 gitea_reverse_proxy_trusted_proxies: ""
