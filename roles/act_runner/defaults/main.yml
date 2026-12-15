@@ -46,6 +46,9 @@ act_runner_token: ""  # REQUIRED — supply from the control repo's vault
 
 act_runner_version: "0.2.13"
 act_runner_arch: "amd64"
+# native downloads require a release digest per architecture, pinned in inventory
+# alongside act_runner_version. container installs do not use this map.
+act_runner_sha256: {}
 act_runner_os: "linux"
 # upstream renamed act_runner to gitea-runner at 1.0.0; the gitea/runner repo serves
 # both asset names, so only the file prefix follows the pinned version

@@ -1,0 +1,19 @@
+---
+- name: require a pinned sha256 for the native act runner binary
+  ansible.builtin.assert:
+    that:
+      - act_runner_sha256 is mapping
+      - act_runner_arch in act_runner_sha256
+      - act_runner_sha256[act_runner_arch] is string
+      - act_runner_sha256[act_runner_arch] is match('^[0-9a-fA-F]{64}$')
+    fail_msg: >-
+      Set act_runner_sha256[{{ act_runner_arch }}] to the SHA-256 digest for
+      act runner {{ act_runner_version }} ({{ act_runner_os }}-{{ act_runner_arch }}).
+
+- name: download act runner binary
+  ansible.builtin.get_url:
+    url: "{{ act_runner_download_url }}"
+    dest: "{{ act_runner_binary }}"
+    checksum: "sha256:{{ act_runner_sha256[act_runner_arch] | lower }}"
+    mode: "0755"
+  notify: restart act runner

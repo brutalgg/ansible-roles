@@ -34,11 +34,6 @@
       {{ (not act_runner__bin.stat.exists)
          or (act_runner__current_version != act_runner_version) }}
 
-- name: download act runner binary
-  ansible.builtin.get_url:
-    url: "{{ act_runner_download_url }}"
-    dest: "{{ act_runner_binary }}"
-    mode: "0755"
-    force: true
+- name: install verified act runner binary
+  ansible.builtin.import_tasks: download-native.yml
   when: act_runner__upgrade_needed
-  notify: restart act runner

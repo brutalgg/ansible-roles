@@ -180,6 +180,17 @@ Key: `act_runner_version`, `act_runner_install_mode` (`native`|`container`),
 `act_runner_config_type` (`host`|`container`), `act_runner_image`,
 `act_runner_compose_dir`, `act_runner_container_networks` (join pre-existing
 external docker networks to reach gitea by service name).
+
+Before a native install or upgrade, set `act_runner_sha256` in inventory alongside
+`act_runner_version`. Key the map by `act_runner_arch` (for example, `amd64` or
+`arm64`). For each version bump, copy the 64-character SHA-256 digest for each
+target OS and architecture from the upstream release checksums and commit the
+pins with the version. Use separate inventory groups for different operating
+systems that share an architecture. The map defaults to empty. Missing or
+malformed pins block downloads, and a checksum mismatch leaves the installed
+binary untouched. Container deployments and runs that skip the download do
+not require pins.
+
 Config ownership: `act_runner_config_owner`/`act_runner_config_group` set who owns
 the config dir and `config.yaml` (native) or the compose dir, `config.yaml` and
 `compose.yaml` (container). Modes are fixed at `0750` for dirs and `0640` for files.

@@ -77,10 +77,6 @@
 # one-time bootstrap: fetch the pinned binary only when absent. version upgrades
 # are deliberate and live in update.yml, run via playbooks/update.yml --tags
 # act_runner (see docs/STANDARDS.md §3.1) — provisioning never upgrades in place.
-- name: download act runner binary
-  ansible.builtin.get_url:
-    url: "{{ act_runner_download_url }}"
-    dest: "{{ act_runner_binary }}"
-    mode: "0755"
+- name: install verified act runner binary
+  ansible.builtin.import_tasks: download-native.yml
   when: not act_runner__bin.stat.exists
-  notify: restart act runner
