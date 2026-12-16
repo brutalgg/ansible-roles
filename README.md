@@ -61,10 +61,17 @@ Apt sources (multi-distro, DietPi-aware, deb822 on Debian 13+), sshd hardening
 (ed25519 host key, no password auth, no root login), timezone, hostname, and
 `/etc/hosts`. Cache-only — never upgrades in place.
 
-| Variable | Default | Notes |
+| Variable | Example value | Notes |
 |---|---|---|
 | `base_extra_packages` | `[]` | Packages to install on every host; callers append. |
-| `base_timezone` | `America/New_York` | |
+| `base_timezone` | `America/New_York` | Set in the control repo. The role defaults to `UTC` when omitted. |
+| `base_manage_timesyncd` | `true` | Containers automatically skip clock management. Set to `false` on hosts using another NTP client. |
+| `base_ntp_servers` | `[]` | Server names or addresses. An empty list restores distro defaults. |
+
+On systemd hosts without an NTP client, base corrects clock skew over five
+minutes using the controller's clock before refreshing apt. Keep the controller
+synchronized. Base then enables systemd-timesyncd and waits about 30 seconds
+for synchronization. Provisioning fails if the clock remains unsynchronized.
 
 ### `accounts` — login accounts, sudo, keys, root
 Unified list-driven account model (a single primary user is a list of one).
@@ -114,6 +121,7 @@ manages `daemon.json`, the data-root, the service, and docker-group membership.
 | `docker_data_folder` | `/var/lib/docker/` | |
 | `docker_data_folder_mode` | `0710` | Mode for the data-root dir. Matches the `0710` dockerd sets on startup, so the dir stays idempotent. |
 | `docker_live_restore` | `true` | Containers survive dockerd restarts (engine upgrades ride the fleet-wide apt run). Disable for swarm mode. |
+| `docker_apt_ignore_key_error` | `false` | Fail on signing key download errors unless explicitly overridden. |
 | `docker_apt_release_channel` | `stable` | |
 | `docker_packages` | docker-ce set | |
 | `docker_service_state` / `docker_service_enabled` | `started` / `true` | |

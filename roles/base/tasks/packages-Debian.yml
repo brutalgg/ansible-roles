@@ -60,6 +60,43 @@
   register: base__sources_legacy
   when: base__use_deb822
 
+# Match timesyncd's ConditionVirtualization=!container before touching the clock.
+- name: detect containers sharing the host clock
+  ansible.builtin.command: systemd-detect-virt --container --quiet
+  register: base__container
+  changed_when: false
+  failed_when: base__container.rc not in [0, 1]
+  check_mode: false
+  when:
+    - base_manage_timesyncd
+    - ansible_facts['service_mgr'] == 'systemd'
+
+# A minimal image can have neither a working RTC nor an NTP client. Apt
+# needs a plausible clock before it can authenticate the client package.
+- name: bootstrap the clock before apt on hosts without an ntp client
+  when:
+    - base__container is not skipped
+    - base__container.rc == 1
+    - not ansible_check_mode
+  block:
+    - name: check for an available ntp client
+      ansible.builtin.command: timedatectl show --property=CanNTP --value
+      register: base__can_ntp
+      changed_when: false
+
+    - name: read current host time
+      ansible.builtin.command: date +%s
+      register: base__host_epoch
+      changed_when: false
+      when: base__can_ntp.stdout == 'no'
+
+    - name: correct large clock skew using controller time
+      ansible.builtin.command: "timedatectl set-time @{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+      changed_when: true
+      when:
+        - base__can_ntp.stdout == 'no'
+        - (lookup('ansible.builtin.pipe', 'date +%s') | int - base__host_epoch.stdout | int) | abs > 300
+
 # provisioning refreshes the cache and installs required packages but does NOT
 # upgrade versions or reboot — that is the deliberate, out-of-band update path
 # (tasks/update.yml, reached via playbooks/update.yml). see docs/STANDARDS.md §3.1.
@@ -74,6 +111,12 @@
     base__sources_changed: >-
       {{ [base__sources_dietpi, base__sources_deb822, base__sources_list, base__sources_legacy]
          | selectattr('changed', 'defined') | selectattr('changed') | list | length > 0 }}
+
+- name: import time synchronization tasks
+  ansible.builtin.import_tasks: timesync.yml
+  when:
+    - base__container is not skipped
+    - base__container.rc == 1
 
 - name: ensure extra packages present
   ansible.builtin.package:
