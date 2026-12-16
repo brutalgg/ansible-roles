@@ -1,0 +1,61 @@
+---
+- name: detect the timesyncd unit
+  ansible.builtin.stat:
+    path: /lib/systemd/system/systemd-timesyncd.service
+  register: base__timesyncd
+  changed_when: false
+
+# Older Debian releases ship the unit in systemd itself. Never remove an
+# existing time daemon to satisfy a package conflict.
+- name: install systemd-timesyncd
+  ansible.builtin.apt:
+    name: systemd-timesyncd
+    state: present
+    fail_on_autoremove: true
+  when:
+    - not base__timesyncd.stat.exists
+    - not ansible_check_mode
+
+- name: configure time synchronization
+  when: not ansible_check_mode or base__timesyncd.stat.exists
+  block:
+    - name: ensure timesyncd configuration directory
+      ansible.builtin.file:
+        path: /etc/systemd/timesyncd.conf.d
+        state: directory
+        mode: "0755"
+      when: base_ntp_servers | length > 0
+
+    - name: configure ntp servers
+      ansible.builtin.copy:
+        dest: /etc/systemd/timesyncd.conf.d/90-base.conf
+        mode: "0644"
+        content: |
+          [Time]
+          NTP=
+          NTP={{ base_ntp_servers | join(' ') }}
+      register: base__ntp_config
+      when: base_ntp_servers | length > 0
+
+    - name: restore default ntp servers
+      ansible.builtin.file:
+        path: /etc/systemd/timesyncd.conf.d/90-base.conf
+        state: absent
+      register: base__ntp_defaults
+      when: base_ntp_servers | length == 0
+
+    # Apply changes before checking sync, without flushing unrelated handlers.
+    - name: enable and start systemd-timesyncd
+      ansible.builtin.systemd_service:
+        name: systemd-timesyncd.service
+        enabled: true
+        state: "{{ 'restarted' if base__ntp_config is changed or base__ntp_defaults is changed else 'started' }}"
+
+    - name: wait for clock synchronization
+      ansible.builtin.command: timedatectl show --property=NTPSynchronized --value
+      register: base__synced
+      changed_when: false
+      until: base__synced.stdout == 'yes'
+      retries: 15
+      delay: 2
+      when: not ansible_check_mode

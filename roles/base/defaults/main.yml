@@ -18,3 +18,8 @@ base_apt_cache_valid_time: 86400
 # a bootstrap/console-less host can relax them via group_vars.
 base_ssh_password_authentication: false
 base_ssh_permit_root_login: "no"   # no | yes | prohibit-password
+
+# Disable on hosts with an externally managed clock or another NTP client.
+base_manage_timesyncd: true
+# List of server names or addresses. Empty restores the distribution defaults.
+base_ntp_servers: []

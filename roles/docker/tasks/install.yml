@@ -54,9 +54,7 @@
         force: true
         timeout: 30
       register: docker__gpg_key
-      failed_when:
-        - docker__gpg_key.failed
-        - not docker_apt_ignore_key_error
+      ignore_errors: "{{ docker_apt_ignore_key_error }}"
       until: docker__gpg_key is succeeded
       retries: 3
       delay: 5
