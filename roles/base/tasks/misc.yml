@@ -16,7 +16,16 @@
       ansible.builtin.hostname:
         name: "{{ inventory_hostname }}"
 
+    # Container runtimes can bind mount /etc/hosts, preventing atomic replacement.
+    - name: detect a mounted hosts file
+      ansible.builtin.command: mountpoint --quiet /etc/hosts
+      register: base__hosts_mount
+      changed_when: false
+      failed_when: base__hosts_mount.rc not in [0, 32]
+      check_mode: false
+
     - name: ensure hosts file hostname
+      when: base__hosts_mount.rc != 0
       ansible.builtin.lineinfile:
         path: /etc/hosts
         insertafter: ^127\.0\.0\.1 *localhost

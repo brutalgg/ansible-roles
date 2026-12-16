@@ -61,11 +61,11 @@ Apt sources (multi-distro, DietPi-aware, deb822 on Debian 13+), sshd hardening
 (ed25519 host key, no password auth, no root login), timezone, hostname, and
 `/etc/hosts`. Cache-only — never upgrades in place.
 
-| Variable | Default | Notes |
+| Variable | Example value | Notes |
 |---|---|---|
 | `base_extra_packages` | `[]` | Packages to install on every host; callers append. |
-| `base_timezone` | `UTC` | |
-| `base_manage_timesyncd` | `true` | Set to `false` for containers sharing a host clock or hosts using another NTP client. |
+| `base_timezone` | `America/New_York` | Set in the control repo. The role defaults to `UTC` when omitted. |
+| `base_manage_timesyncd` | `true` | Containers automatically skip clock management. Set to `false` on hosts using another NTP client. |
 | `base_ntp_servers` | `[]` | Server names or addresses. An empty list restores distro defaults. |
 
 On systemd hosts without an NTP client, base corrects clock skew over five
